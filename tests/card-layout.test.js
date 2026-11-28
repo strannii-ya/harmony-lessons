@@ -48,3 +48,23 @@ test('course overview stays compact and text-only without losing lesson illustra
  assert.match(scoreCSS,/\.course-card\{min-height:125px;padding:17px 18px\}/);
  assert.match(scoreCSS,/#content \.course-card\{min-height:112px;padding:15px 16px\}/);
 });
+
+test('composition assignments render exactly two text cards in the lesson before notes, with safe escaping',()=>{
+ const app=readFileSync('site/app.js','utf8');
+ const start=app.indexOf('function homeworkHTML('),end=app.indexOf('function lesson(){',start);
+ assert(start>=0&&end>start);
+ const courseText=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+ const render=new Function('courseText',app.slice(start,end)+';return homeworkHTML;')(courseText);
+ assert.equal(render(null),'');
+ assert.equal(render({homework:[{title:'A',task:'B'}]}),'');
+ const data={homework:[{title:'Example 1',task:'Compose <script>safe</script>'},{title:'Example 2',task:'Compose another'}]};
+ const before=JSON.stringify(data),html=render(data);
+ assert.equal((html.match(/class="homework-card"/g)||[]).length,2);
+ assert.match(html,/&lt;script&gt;safe&lt;\/script&gt;/);
+ assert.doesNotMatch(html,/<script>|data-score|data-play/);
+ assert.equal(JSON.stringify(data),before);
+ const lesson=app.slice(end,app.indexOf('function library(){',end));
+ assert(lesson.indexOf('homeworkHTML(l.theory)')>lesson.indexOf('patternControl()'));
+ assert(lesson.indexOf('homeworkHTML(l.theory)')<lesson.indexOf('class="notes-editor"'));
+ assert.match(readFileSync('site/card-layout.css','utf8'),/grid-template-columns: 1\.5rem minmax\(0, 1fr\)/);
+});
