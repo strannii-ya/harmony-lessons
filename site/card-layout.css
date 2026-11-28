@@ -137,3 +137,27 @@ aside#sidebar .sidebar-bottom {
   aside#sidebar .sidebar-bottom { position: static; width: 100%; margin-top: 8px; padding: 2px 0; }
 }
 @media (max-width: 600px) { #content .roman.progression-frame { font-size: 15px; } }
+
+/* Composition assignments: quiet text cards, no score or playback controls. */
+#content .lesson-homework { margin: 28px 0 24px; min-width: 0; }
+#content .lesson-homework h2 { margin: 0 0 12px; }
+#content .homework-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; list-style: none; padding: 0; margin: 0; }
+#content .homework-card {
+  display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 10px;
+  min-width: 0; padding: 16px 20px; border-radius: 12px;
+  background: var(--paper); box-shadow: var(--shadow);
+}
+#content .homework-index { color: var(--caption); font-size: 13px; line-height: 1.8; font-variant-numeric: tabular-nums; }
+#content .homework-body { min-width: 0; overflow-wrap: anywhere; }
+#content .homework-body h3 { font: 500 19px/1.35 var(--serif); margin: 0 0 6px; }
+#content .homework-body p { font-size: 15px; line-height: 1.6; margin: 0; }
+@media (max-width: 600px) {
+  #content .lesson-homework { margin: 24px 0 18px; }
+  #content .lesson-homework h2 { font-size: 22px; }
+  #content .homework-card { grid-template-columns: 1.5rem minmax(0, 1fr); gap: 7px; padding: 13px 12px; }
+  #content .homework-body h3 { font-size: 17px; }
+}
+@media print {
+  #content .homework-card { box-shadow: none; background: white; border: 1px solid #ddd; break-inside: avoid; }
+  #content .lesson-homework h2 { break-after: avoid; }
+}
