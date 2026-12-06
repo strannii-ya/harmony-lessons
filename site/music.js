@@ -9,6 +9,7 @@ export const mod=(x,m=12)=>(x%m+m)%m;
 export function pitch(name,octave=4){const m=/^([A-G])([#b]{0,2})$/.exec(name);if(!m)throw new Error('Неизвестная нота: '+name);const letter=LETTERS.indexOf(m[1]);const alter=[...m[2]].reduce((n,c)=>n+(c==='#'?1:-1),0);return {letter,alter,octave,midi:12*(octave+1)+PCS[letter]+alter};}
 function at(letter,midi){const li=mod(letter,7);let alter=mod(midi-PCS[li]);if(alter>6)alter-=12;if(Math.abs(alter)>2)throw new Error('Слишком сложное нотное написание');return {letter:li,alter,midi,octave:Math.round((midi-PCS[li]-alter)/12)-1};}
 export function noteName(n){return LETTERS[n.letter]+(n.alter>0?'♯'.repeat(n.alter):'♭'.repeat(-n.alter));}
+export function displayChordSymbol(s){return s==='Ger+6'?'ув. ⁶₅':s==='Fr+6'?'ув. ⁴₃':s;}
 export function asciiName(n){return LETTERS[n.letter]+(n.alter>0?'#'.repeat(n.alter):'b'.repeat(-n.alter));}
 export function shiftNote(n,semitones){return at(n.letter,n.midi+semitones);}
 export function keyPitches(tonic,mode='major'){const t=pitch(tonic);return (mode==='minor'?[0,2,3,5,7,8,10]:SCALE).map((s,i)=>at(t.letter+i,t.midi+s));}
@@ -24,11 +25,30 @@ export function arpeggioPattern(tones){
  if(tones.length>5)throw new Error('Для полного расширенного аккорда выберите аккордовую фактуру.');
  return [tones[0],tones[2],shiftNote(tones[1],12),shiftNote(tones.at(-1),12),shiftNote(tones[0],24),shiftNote(tones.at(-1),12),shiftNote(tones[1],12),tones[2]];
 }
+/** Functional spellings are not interchangeable with a pitch-class lookup.
+ * DD alterations name members of V7/V, not degrees of the home scale.
+ * Augmented sixths are ordered from their characteristic lowered sixth in the bass. */
+function chromaticPredominant(s,key,symbol){
+ const alt=/^DD7\((#1,#5|#1,b5|#1|#5|b5)\)$/.exec(s);
+ const sixth=s==='Ger+6'||s==='Fr+6';
+ if(!alt&&!sixth)return null;
+ const degree=sixth?6:2, steps=sixth?[5,7,s==='Fr+6'?8:9,10]:[1,3,5,7];
+ const offsets=sixth?[8,12,s==='Fr+6'?14:15,18]:
+  [alt[1].includes('#1')?3:2,6,alt[1].includes('#5')?10:alt[1].includes('b5')?8:9,12];
+ const first=60+mod(key.midi+offsets[0]);
+ const tones=steps.map((d,i)=>at(key.letter+d,first+offsets[i]-offsets[0]));
+ const bass=at(tones[0].letter,36+mod(first));
+ // Name the pitches directly: e.g. raised-root DD is not an ordinary D♯7.
+ const name=tones.map(noteName).join('–');
+ return {symbol,degree,quality:sixth?'augmented-sixth':'altered',seventh:!sixth,
+  root:tones[0],tones,bass,inversion:0,name,cadential:false};
+}
 /** Plain scale degrees always refer to the parallel major: minor uses bIII, bVI, bVII. */
 export function parseChord(symbol,tonic='C',mode='major'){
  const norm=normalizeSymbol(symbol);const [raw,target,...extra]=norm.split('/');if(extra.length)throw new Error('Неверный аккорд: '+symbol);
  let key=pitch(tonic), s=raw;
  if(target){const t=/^([b#]*)([ivIV]+)$/.exec(target);if(!t)throw new Error('Неверная побочная ступень');const d=ROMANS.indexOf(t[2].toUpperCase());if(d<0)throw new Error('Неверная ступень');key=at(key.letter+d,key.midi+SCALE[d]+[...t[1]].reduce((v,c)=>v+(c==='#'?1:-1),0));}
+ const special=!target&&chromaticPredominant(s,key,symbol);if(special)return special;
  const cadential=s==='K64';if(cadential)s=(mode==='minor'?'i':'I')+'64';
  const m=/^([b#]*)([ivIV]+)(maj|ø|o)?(65|64|43|42|7|6)?$/.exec(s);
  if(!m){
@@ -80,6 +100,15 @@ export function compile(progression,options={}){
   }else{
    const ns=(c.extended?compactTones(c.tones):c.tones).map((n,i)=>i<c.inversion?shiftNote(n,12):n).sort((a,b)=>a.midi-b.midi);
    const e={hand:'right',notes:ns,beat,duration:beats,index};events.push(e);rh.push(e);
+  }
+  if(data.respellPrevious===true){
+   const prev=bars.at(-1),byClass=new Map(c.tones.map(n=>[mod(n.midi),n]));
+   if(!prev||prev.beats!==beats||prev.bass.midi!==c.bass.midi||
+      byClass.size!==prev.tones.length||prev.tones.some(n=>!byClass.has(mod(n.midi))))
+     throw new Error('Энгармоническая замена требует тех же клавиш, баса и длительности.');
+   // Reuse the actual keys in the raw performance too, not just their pitch classes.
+   // The optional RH planner already assigns infinite cost to moving these keys.
+   rh.forEach((e,j)=>{e.notes=prev.rh[j].notes.map(n=>at(byClass.get(mod(n.midi)).letter,n.midi));});
   }
   const left={hand:'left',notes:[c.bass],beat,duration:beats,index};events.push(left);
   bars.push({...c,index,beat,beats,rh,left,tonic:localTonic,mode:localMode,...(options.meter?{meter:options.meter}:{})});beat+=beats;

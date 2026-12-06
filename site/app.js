@@ -7,7 +7,7 @@ import { voicingButtonLabel } from './voicings.js';
 import { defaultBass, bassReason, bassButtonLabel, compileExercise } from './bass.js';
 import { mountAccess } from './access.js';
 import { guideHTML, mountGuide } from './chord-guide.js';
-import { transposeKey } from './music.js';
+import { transposeKey, displayChordSymbol } from './music.js';
 import { renderScore, clearScores } from './notation.js';
 import { cardPlayback as player, playIcon } from './card-playback.js';
 import { getLibraryAPI } from './auth-client.js';
@@ -37,7 +37,7 @@ const exercisesFor=id=>state.data.exercises.filter(e=>String(e.lesson_id)===Stri
 const progressFor=id=>state.data.progress.find(p=>String(p.lesson_id)===String(id));
 const isFavorite=id=>state.data.favorites.some(f=>f.exercise_id===id);
 function settings(e){if(!state.settings.has(e.id))state.settings.set(e.id,{tonic:e.mode==='minor'?'A':'C',mode:e.mode||'major',showBass:defaultBass(e),inversions:true});return {...state.settings.get(e.id),pattern:state.pattern};}
-const roman=e=>e.progression.map(x=>typeof x==='string'?x:x.symbol).join(isGenre(e)?' | ':' – ');
+const roman=e=>e.progression.map(x=>displayChordSymbol(typeof x==='string'?x:x.symbol)).join(isGenre(e)?' | ':' – ');
 const chapterRoman=n=>['','I','II','III','IV','V','VI','VII'][n]||n;
 function navigate(view,lesson){player.stop();state.selected=null;state.view=view;if(lesson)state.lesson=lesson;history.replaceState(null,'','#'+(view==='lesson'?'lesson-'+state.lesson:view));document.body.classList.remove('menu-open');render();window.scrollTo({top:0,behavior:'instant'});}
 function nav(){

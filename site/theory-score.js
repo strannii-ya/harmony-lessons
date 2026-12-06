@@ -34,14 +34,24 @@ function staff(ctx, x, y, width, clef) {
   return s;
 }
 
-function chord(pitches, clef, highlight = []) {
+// These short systems have no bar lines or key signature. Keep explicit sharps
+// and flats for each chord, but cancel a previous sign at the same staff pitch.
+export function contextualAccidental({letter, octave, accidental}, state) {
+  const place = letter + octave;
+  const sign = accidental || (state.get(place) ? 'n' : '');
+  state.set(place, accidental);
+  return sign;
+}
+
+function chord(pitches, clef, accidentalState, highlight = []) {
   const values = pitches.map(pitch => parsePitch(pitch));
   if (values.some(value => !value)) throw new Error('Неизвестная высота в нотном примере');
   const note = new VF.StaveNote({
     clef, keys: values.map(value => value.key), duration: 'q', auto_stem: true,
   });
   values.forEach((value, index) => {
-    if (value.accidental) note.addModifier(new VF.Accidental(value.accidental), index);
+    const sign = contextualAccidental(value, accidentalState);
+    if (sign) note.addModifier(new VF.Accidental(sign), index);
     if (highlight.includes(pitches[index])) {
       note.setKeyStyle(index, {fillStyle: COLORS.accent, strokeStyle: COLORS.accent});
     }
@@ -80,13 +90,15 @@ function drawSystem(ctx, svg, system, y, width, compact, mode, offsetX = 0, show
   const left = offsetX + (compact ? 9 : 41);
   const staveWidth = width - (compact ? 18 : 82);
   const treble = staff(ctx, left, y + (compact ? 58 : 68), staveWidth, 'treble');
-  const upper = system.upper.map((pitches, i) => chord(pitches, 'treble', system.highlight?.[i] || []));
+  const upperSigns = new Map();
+  const upper = system.upper.map((pitches, i) => chord(pitches, 'treble', upperSigns, system.highlight?.[i] || []));
   upper.forEach(note => note.setStave(treble));
   const voices = [new VF.Voice({num_beats: n, beat_value: 4}).addTickables(upper)];
   let bassStaff, bassNotes;
   if (mode === 'grand') {
     bassStaff = staff(ctx, left, y + (compact ? 158 : 185), staveWidth, 'bass');
-    bassNotes = system.bass.map(pitch => chord([pitch], 'bass'));
+    const bassSigns = new Map();
+    bassNotes = system.bass.map(pitch => chord([pitch], 'bass', bassSigns));
     bassNotes.forEach(note => note.setStave(bassStaff));
     voices.push(new VF.Voice({num_beats: n, beat_value: 4}).addTickables(bassNotes));
   }

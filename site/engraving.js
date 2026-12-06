@@ -1,6 +1,6 @@
 /** Adapter only: the score's spelled pitches, rhythms and audio events are never rewritten. */
 import { VF } from './vexflow.js';
-import { asciiName, keyPitches } from './music.js';
+import { asciiName, keyPitches, displayChordSymbol } from './music.js';
 import { staffY, sameKey } from './score-layout.js';
 const DURATIONS=new Map([[4,'w'],[3,'h'],[2,'h'],[1,'q'],[1.5,'q'],[.5,'8']]);
 const SIGNS=new Map([[-2,'bb'],[-1,'b'],[0,'n'],[1,'#'],[2,'##']]);
@@ -57,12 +57,12 @@ export function prepareMeasure(bar,{first=false,previous=null,showBass=false,sho
  formatter.joinVoices([right.voice]);if(left)formatter.joinVoices([left.voice]);
  const minNotes=formatter.preCalculateMinTotalWidth(voices);
  const prefix=Math.max(...staves.map(s=>s.getNoteStartX()))+8;
- const labelWidth=showLabels?Math.max(scoreLabelWidth(bar.symbol,SCORE_LABEL_STYLE.symbolSize,600),scoreLabelWidth(bar.name,SCORE_LABEL_STYLE.nameSize))+48:0;
+ const labelWidth=showLabels?Math.max(scoreLabelWidth(displayChordSymbol(bar.symbol),SCORE_LABEL_STYLE.symbolSize,600),scoreLabelWidth(bar.name,SCORE_LABEL_STYLE.nameSize))+48:0;
  const musicWidth=Math.max(minNotes+24,bar.rh.length>1?bar.rh.length*26:52,labelWidth);
  // On portrait phones the labels can use the space ABOVE the clef/signature.
  // Reserve their own width, rather than adding it after the entire staff prefix.
  // Never reduce VexFlow's minimum glyph/accidental spacing to fit a row.
- const compactLabel=showLabels?Math.max(scoreLabelWidth(bar.symbol,SCORE_LABEL_STYLE.symbolSize,600),scoreLabelWidth(bar.name,SCORE_LABEL_STYLE.nameSize))+20:0;
+ const compactLabel=showLabels?Math.max(scoreLabelWidth(displayChordSymbol(bar.symbol),SCORE_LABEL_STYLE.symbolSize,600),scoreLabelWidth(bar.name,SCORE_LABEL_STYLE.nameSize))+20:0;
  const compactMusic=prefix+Math.max(minNotes+18,bar.rh.length>1?bar.rh.length*24:42)+10;
  const minimum=compact?Math.max(compactMusic,compactLabel):prefix+musicWidth+14;
  return {bar,right,left,voices,staves,formatter,prefix,minimum,first,changed,compact};

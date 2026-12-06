@@ -1,5 +1,5 @@
 import { CLEF_PATHS } from './notation-glyphs.js';
-import { keyPitches, noteName, KEY_RU } from './music.js';
+import { keyPitches, noteName, KEY_RU, displayChordSymbol } from './music.js';
 import { layoutScore, signature, signatureChange, sameKey, staffY } from './score-layout.js';
 const NS = 'http://www.w3.org/2000/svg', INK = '#332f28';
 function el(tag, attrs = {}, text) {
@@ -84,7 +84,7 @@ function paint(container, score, forcedWidth, options = {}) {
   if(showBass)layoutOptions.trebleOnly=false;
   const layout=layoutScore(score,available,layoutOptions);
   const active=container.querySelector('.playing')?.dataset.scoreBar;
-  const svg=el('svg',{viewBox:`0 0 ${layout.width} ${layout.height}`,width:zoom?layout.width:'100%',role:'img',class:'score-document','aria-label':score.bars.map(b=>`${b.symbol}: ${b.tones.map(noteName).join(', ')}${showBass?'; бас '+noteName(b.bass):''}`).join('. '),'data-layout-width':layout.width,'data-note-scale':scale,'data-bass-visible':showBass});
+  const svg=el('svg',{viewBox:`0 0 ${layout.width} ${layout.height}`,width:zoom?layout.width:'100%',role:'img',class:'score-document','aria-label':score.bars.map(b=>`${displayChordSymbol(b.symbol)}: ${b.tones.map(noteName).join(', ')}${showBass?'; бас '+noteName(b.bass):''}`).join('. '),'data-layout-width':layout.width,'data-note-scale':scale,'data-bass-visible':showBass});
   svg.append(el('title',{},score.bars.map(b=>b.name).join(' — ')));
   layout.rows.forEach((r,ri)=>{
     const system=el('g',{'data-system':ri});svg.append(system);
@@ -102,7 +102,7 @@ function paint(container, score, forcedWidth, options = {}) {
     }
     if(r.meter && ri===0 && options.showMeter!==false){const x=16+r.prefix-15;text(system,x,r.treble+17,'4',17,{'font-weight':'bold','text-anchor':'middle'});text(system,x,r.treble+36,'4',17,{'font-weight':'bold','text-anchor':'middle'});}
     r.bars.forEach(({bar,x,width,previous})=>{
-      const g=el('g',{'data-score-bar':bar.index,class:'score-measure'+(active===String(bar.index)?' playing':''),'aria-label':`${bar.symbol}, ${bar.name}`});system.append(g);
+      const g=el('g',{'data-score-bar':bar.index,class:'score-measure'+(active===String(bar.index)?' playing':''),'aria-label':`${displayChordSymbol(bar.symbol)}, ${bar.name}`});system.append(g);
       g.append(el('rect',{x:x+1,y:r.top+2,width:width-2,height:r.bottom-r.top-1,rx:3,fill:'transparent',class:'beat-highlight'}));
       let prefix=0;
       if(previous&&!sameKey(previous,bar)){
@@ -112,7 +112,7 @@ function paint(container, score, forcedWidth, options = {}) {
       const key=keyPitches(bar.tonic,bar.mode);
       const crowded=bar.rh.some(e=>e.notes.filter(n=>n.alter!==key.find(k=>k.letter===n.letter)?.alter).length>1 || e.notes.some((n,j)=>e.notes.some((m,k)=>j!==k&&Math.abs(staffY(n)-staffY(m))<6)));
       const inset=crowded?70:40,notesX=x+prefix+inset;
-      if(options.showLabels!==false){text(g,x+prefix+32,r.top+18,bar.symbol,15,{'font-weight':'bold'});text(g,x+prefix+32,r.top+36,bar.name,12,{fill:'#736952'});}
+      if(options.showLabels!==false){text(g,x+prefix+32,r.top+18,displayChordSymbol(bar.symbol),15,{'font-weight':'bold'});text(g,x+prefix+32,r.top+36,bar.name,12,{fill:'#736952'});}
       const room=Math.max(25,width-prefix-inset-20);
       const positions=bar.rh.map((e,i)=>notesX+(bar.rh.length===1?0:i*room/(bar.rh.length-1)));
       const right=el('g',{'data-hand':'right'});g.append(right);

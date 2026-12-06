@@ -1,4 +1,4 @@
-import { keyPitches } from './music.js';
+import { keyPitches, displayChordSymbol } from './music.js';
 
 export const sameKey = (a, b) => a.tonic === b.tonic && a.mode === b.mode;
 export function signature(bar) {
@@ -19,7 +19,7 @@ function keyWidth(notes) { return notes.length ? 12 + notes.length * 10 : 0; }
 export function headWidth(bar, meter = false) { return 54 + keyWidth(signature(bar)) + (meter ? 22 : 0); }
 function barWidth(bar, previous, arpeggio) {
   const keys = previous && !sameKey(previous, bar) ? keyWidth(signatureChange(previous, bar)) + 6 : 0;
-  const labels = Math.max(String(bar.symbol).length * 8, bar.name.length * 7);
+  const labels = Math.max(String(displayChordSymbol(bar.symbol)).length * 8, bar.name.length * 7);
   const music = arpeggio ? 48 + bar.rh.length * 22 : 94;
   return keys + Math.max(music, labels + 32);
 }
