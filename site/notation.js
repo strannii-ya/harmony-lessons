@@ -1,7 +1,7 @@
 import { keyLabel } from './key-labels.js';
 /** VexFlow + Bravura. One complete SVG per exercise; score data remains the audio source. */
 import { VF } from './vexflow.js';
-import { planEngraving, SCORE_LABEL_STYLE, scoreLabelWidth } from './engraving.js';
+import { planEngraving, SCORE_LABEL_STYLE, scoreLabelWidth, measureLabels } from './engraving.js';
 import { noteName, displayChordSymbol } from './music.js';
 const NS='http://www.w3.org/2000/svg',INK='#332f28',STAFF_INK='#8c857a';
 function node(tag,attrs={},value){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(value!==undefined)n.textContent=value;return n;}
@@ -48,15 +48,16 @@ function paint(container,score,forcedWidth,options={}){
  svg.setAttribute('data-renderer','vexflow-bravura');svg.setAttribute('data-note-scale',scale);
  svg.setAttribute('data-rh-voicings',score.rightHandVoicings===true);svg.setAttribute('data-key-label',keyLabel(score.tonic,score.mode));
  svg.setAttribute('data-portrait-layout',portrait);svg.setAttribute('data-layout-width',plan.width);svg.setAttribute('data-bass-visible',plan.showBass);
- svg.setAttribute('aria-label',score.bars.map(b=>`${displayChordSymbol(b.symbol)}: ${b.tones.map(noteName).join(', ')}${plan.showBass?'; бас '+(b.bassEvents?b.bassEvents.map(e=>e.rest?'пауза':e.notes.map(noteName).join(' ')).join(', '):noteName(b.bass)):''}`).join('. '));
- svg.prepend(node('title',{},score.bars.map(b=>b.name||displayChordSymbol(b.symbol)).join(' — ')));
+ svg.setAttribute('aria-label',score.bars.map(b=>`${measureLabels(b).symbol}: ${b.harmonicChanges?measureLabels(b).name:b.tones.map(noteName).join(', ')}${plan.showBass?'; бас '+(b.bassEvents?b.bassEvents.map(e=>e.rest?'пауза':e.notes.map(noteName).join(' ')).join(', '):noteName(b.bass)):''}`).join('. '));
+ svg.prepend(node('title',{},score.bars.map(b=>measureLabels(b).name||displayChordSymbol(b.symbol)).join(' — ')));
  let cursor=8;
  plan.rows.forEach((row,ri)=>{
   const system=ctx.openGroup('system');system.setAttribute('data-system',ri);system.setAttribute('transform',`translate(0 ${cursor})`);
   for(const m of row.measures){
    const {bar,right,left,staves,voices,formatter}=m;
+   const labels=measureLabels(bar);
    const measure=ctx.openGroup('measure');measure.setAttribute('class','score-measure'+(active===String(bar.index)?' playing':''));
-   measure.setAttribute('data-score-bar',bar.index);measure.setAttribute('aria-label',`${displayChordSymbol(bar.symbol)}, ${bar.name}`);
+   measure.setAttribute('data-score-bar',bar.index);measure.setAttribute('aria-label',`${labels.symbol}, ${labels.name}`);
    measure.append(node('rect',{x:m.x,y:0,width:m.width,height:row.bottom,rx:4,fill:'transparent',stroke:'none',class:'beat-highlight'}));
    staves.forEach((stave,i)=>{
     stave.setX(m.x).setY((i?row.bass:row.treble)-40).setWidth(m.width);
@@ -84,8 +85,8 @@ function paint(container,score,forcedWidth,options={}){
    if(options.showLabels!==false){
     const x=start+right.notes[0].getTickContext().getX();
     const labelX=(text,size,weight=400)=>m.compact?Math.max(m.x+8,Math.min(x,m.x+m.width-10-scoreLabelWidth(text,size,weight))):x;
-    label(measure,labelX(displayChordSymbol(bar.symbol),SCORE_LABEL_STYLE.symbolSize,600),SCORE_LABEL_STYLE.symbolY,displayChordSymbol(bar.symbol),SCORE_LABEL_STYLE.symbolSize,{'font-weight':'600',class:'score-degree'});
-    if(bar.name)label(measure,labelX(bar.name,SCORE_LABEL_STYLE.nameSize),SCORE_LABEL_STYLE.nameY,bar.name,SCORE_LABEL_STYLE.nameSize,{fill:'#736c63',class:'score-caption score-chord'});
+    label(measure,labelX(labels.symbol,SCORE_LABEL_STYLE.symbolSize,600),SCORE_LABEL_STYLE.symbolY,labels.symbol,SCORE_LABEL_STYLE.symbolSize,{'font-weight':'600',class:'score-degree'});
+    if(labels.name)label(measure,labelX(labels.name,SCORE_LABEL_STYLE.nameSize),SCORE_LABEL_STYLE.nameY,labels.name,SCORE_LABEL_STYLE.nameSize,{fill:'#736c63',class:'score-caption score-chord'});
     if(m.changed)label(measure,m.x+5,10,keyLabel(bar.tonic,bar.mode),10,{'font-family':'Arial, sans-serif',fill:'#736c63',class:'score-caption score-key-caption'});
    }
    ctx.closeGroup();

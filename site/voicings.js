@@ -99,9 +99,20 @@ export function planRightHand(score,{loop=false}={}) {
 }
 
 export function applyRightHandVoicings(score,options={}) {
- const plan=planRightHand(score,options),replacements=new Map();
+ // A written melody, voice-leading demonstration or within-bar harmonic change
+ // is the exercise itself. Optimize only the unscored runs around it.
+ const locked=score.bars.map(b=>b.fixedRightHand===true);
+ for(let i=locked.length-1;i>0;i--)if(locked[i]&&score.bars[i].respellPrevious)locked[i-1]=true;
+ const positions=[],replacements=new Map();
+ for(let i=0;i<score.bars.length;){
+  if(locked[i]){i++;continue;}
+  let end=i+1;while(end<score.bars.length&&!locked[end])end++;
+  const {positions:run}=planRightHand({bars:score.bars.slice(i,end)},{loop:options.loop===true&&i===0&&end===score.bars.length});
+  run.forEach((v,j)=>{positions[i+j]=v;});i=end;
+ }
  const bars=score.bars.map((bar,i)=>{
-  const chosen=plan.positions[i];
+  if(locked[i])return bar;
+  const chosen=positions[i];
   const line=score.pattern==='arpeggio'?arpeggioPattern(chosen.notes):null;
   const rh=bar.rh.map((e,j)=>{
    const next={...e,notes:line?[line[j%line.length]]:chosen.notes};

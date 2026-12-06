@@ -1,6 +1,6 @@
 /** Adapter only: the score's spelled pitches, rhythms and audio events are never rewritten. */
 import { VF } from './vexflow.js';
-import { asciiName, keyPitches, displayChordSymbol } from './music.js';
+import { asciiName, keyPitches, displayChordSymbol, LETTERS } from './music.js';
 import { staffY, sameKey } from './score-layout.js';
 const DURATIONS=new Map([[4,'w'],[3,'h'],[2,'h'],[1,'q'],[1.5,'q'],[.5,'8']]);
 const SIGNS=new Map([[-2,'bb'],[-1,'b'],[0,'n'],[1,'#'],[2,'##']]);
@@ -17,12 +17,41 @@ export function scoreLabelWidth(value,size,weight=400){
  return [...text].reduce((sum,c)=>sum+(/[MWmw@♯♭]/.test(c)?1:/[Iil1 .,'/]/.test(c)?.42:.78)*size,0);
 }
 export function vexKey(n){
- if(!Number.isInteger(n.letter)||n.letter<0||n.letter>6||!Number.isInteger(n.octave)||!SIGNS.has(n.alter))throw new Error('Неверное нотное написание');
- return asciiName(n).toLowerCase()+'/'+n.octave;
+ if(!Number.isInteger(n.letter)||n.letter<0||n.letter>6||!Number.isInteger(n.octave)||!Number.isInteger(n.alter)||Math.abs(n.alter)>3)throw new Error('Неверное нотное написание');
+ // VexFlow locates the head by letter; triple accidentals are engraved as two
+ // adjacent modifiers below. Never replace the pitch by a different letter.
+ return (Math.abs(n.alter)===3?LETTERS[n.letter]:asciiName(n)).toLowerCase()+'/'+n.octave;
 }
 export const keyName=b=>b.tonic+(b.mode==='minor'?'m':'');
+const signatureCache=new Map();
+function signatureSpec(bar){
+ const name=keyName(bar);
+ if(signatureCache.has(name))return signatureCache.get(name);
+ const scale=keyPitches(bar.tonic,bar.mode),sig={base:name,expected:new Map(scale.map(n=>[n.letter,n.alter]))};
+ try{VF.keySignature(name);}catch{
+  // A theoretical key (e.g. G♯ major) is still written in its own letters.
+  // VexFlow supplies the seven positions; replace the required signs with
+  // double sharps/flats using its public signature API.
+  const sharp=scale.reduce((sum,n)=>sum+n.alter,0)>0,order=sharp?[3,0,4,1,5,2,6]:[6,2,5,1,4,0,3];
+  sig.base=sharp?'C#':'Cb';sig.types=order.map(letter=>SIGNS.get(sig.expected.get(letter)));
+  if(sig.types.some(x=>!x))throw new Error('Неподдерживаемая ключевая сигнатура: '+name);
+ }
+ signatureCache.set(name,sig);return sig;
+}
+function addWrittenSignature(stave,bar,previous){
+ const sig=signatureSpec(bar),cancel=previous?signatureSpec(previous).base:undefined;
+ if(!sig.types){stave.addKeySignature(sig.base,cancel);return;}
+ const old=cancel?VF.keySignature(cancel):[],now=VF.keySignature(sig.base);
+ const naturals=old.length&&old[0].type!==now[0].type?old.length:Math.max(0,old.length-now.length);
+ stave.addModifier(new VF.KeySignature(sig.base,cancel).alterKey([...Array(naturals).fill(null),...sig.types]));
+}
+export function measureLabels(bar){
+ const changes=bar.harmonicChanges;
+ return changes?{symbol:changes.map(s=>displayChordSymbol(s.symbol)).join(' → '),name:changes.map(s=>s.name).join(' → ')}:
+  {symbol:displayChordSymbol(bar.symbol),name:bar.name};
+}
 export function makeVoice(events,bar,clef){
- const state=new Map(),signature=new Map(keyPitches(bar.tonic,bar.mode).map(n=>[n.letter,n.alter]));
+ const state=new Map(),signature=signatureSpec(bar).expected;
  const notes=events.map(event=>{
   const duration=DURATIONS.get(event.duration);
   if(!duration||(!event.rest&&!event.notes?.length))throw new Error('Неподдерживаемая длительность или пустой аккорд');
@@ -32,7 +61,10 @@ export function makeVoice(events,bar,clef){
   // VexFlow determines the signs' engraved form, columns and optical spacing.
   event.notes.forEach((n,i)=>{
    const id=n.letter+':'+n.octave,previous=state.has(id)?state.get(id):signature.get(n.letter);
-   if(n.alter!==previous){note.addModifier(new VF.Accidental(SIGNS.get(n.alter)),i);state.set(id,n.alter);}
+   if(n.alter!==previous){
+    const signs=Math.abs(n.alter)===3?(n.alter>0?['##','#']:['bb','b']):[SIGNS.get(n.alter)];
+    signs.forEach(sign=>note.addModifier(new VF.Accidental(sign),i));state.set(id,n.alter);
+   }
   });
   return note;
  });
@@ -49,7 +81,7 @@ export function prepareMeasure(bar,{first=false,previous=null,showBass=false,sho
   // Set pitch interpretation without drawing a repeated clef on continuation bars.
   stave.clef=i?'bass':'treble';
   if(first)stave.addClef(i?'bass':'treble');
-  if(first||changed)stave.addKeySignature(keyName(bar),changed?keyName(previous):undefined);
+  if(first||changed)addWrittenSignature(stave,bar,changed?previous:null);
   if(showMeter)stave.addTimeSignature(`${bar.meter||bar.beats}/4`);
  });
  right.notes.forEach(n=>n.setStave(staves[0]));left?.notes.forEach(n=>n.setStave(staves[1]));
@@ -57,12 +89,13 @@ export function prepareMeasure(bar,{first=false,previous=null,showBass=false,sho
  formatter.joinVoices([right.voice]);if(left)formatter.joinVoices([left.voice]);
  const minNotes=formatter.preCalculateMinTotalWidth(voices);
  const prefix=Math.max(...staves.map(s=>s.getNoteStartX()))+8;
- const labelWidth=showLabels?Math.max(scoreLabelWidth(displayChordSymbol(bar.symbol),SCORE_LABEL_STYLE.symbolSize,600),scoreLabelWidth(bar.name,SCORE_LABEL_STYLE.nameSize))+48:0;
+ const labels=measureLabels(bar);
+ const labelWidth=showLabels?Math.max(scoreLabelWidth(labels.symbol,SCORE_LABEL_STYLE.symbolSize,600),scoreLabelWidth(labels.name,SCORE_LABEL_STYLE.nameSize))+48:0;
  const musicWidth=Math.max(minNotes+24,bar.rh.length>1?bar.rh.length*26:52,labelWidth);
  // On portrait phones the labels can use the space ABOVE the clef/signature.
  // Reserve their own width, rather than adding it after the entire staff prefix.
  // Never reduce VexFlow's minimum glyph/accidental spacing to fit a row.
- const compactLabel=showLabels?Math.max(scoreLabelWidth(displayChordSymbol(bar.symbol),SCORE_LABEL_STYLE.symbolSize,600),scoreLabelWidth(bar.name,SCORE_LABEL_STYLE.nameSize))+20:0;
+ const compactLabel=showLabels?Math.max(scoreLabelWidth(labels.symbol,SCORE_LABEL_STYLE.symbolSize,600),scoreLabelWidth(labels.name,SCORE_LABEL_STYLE.nameSize))+20:0;
  const compactMusic=prefix+Math.max(minNotes+18,bar.rh.length>1?bar.rh.length*24:42)+10;
  const minimum=compact?Math.max(compactMusic,compactLabel):prefix+musicWidth+14;
  return {bar,right,left,voices,staves,formatter,prefix,minimum,first,changed,compact};
