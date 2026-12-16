@@ -1,5 +1,5 @@
 // The website already ships Salamander Grand Piano. Reuse its sample bank.
-import {pianoSampleFor} from '../audio.js';
+import {pianoSampleFor,decodePiano} from '../audio.js';
 let ac, output, live=null, generation=0, keysGeneration=0;
 const cache=new Map(), voices=new Set();
 export function pitch(note){
@@ -28,10 +28,11 @@ async function ready(notes) {
   await Promise.all([...new Set(notes.map(n=>base(pitch(n))))].map(async k=>{
     if(!cache.has(k)){
       const sample=(async()=>{
-        const key=pianoSampleFor(k).key;
+        const key=pianoSampleFor(k,.7).key;
         const r=await fetch('./samples/grand/'+key+'.mp3');
         if(!r.ok)throw Error('Piano '+k);
-        return ac.decodeAudioData(await r.arrayBuffer())
+        const bytes=await r.arrayBuffer();
+        return decodePiano(ac,bytes,k)
       })();
       cache.set(k,sample);
       sample.catch(()=>cache.delete(k))

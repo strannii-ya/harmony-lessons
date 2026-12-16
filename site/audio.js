@@ -30,6 +30,36 @@ function noteVelocity(event){
  return (event.hand==='left'?.70:.90)*phrase;
 }
 
+// Older embedded WebKit may have Web Audio but no usable compressed media
+// decoder. This secondary bank keeps both channels of the original piano.
+const imaSteps=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,15289,16818,18500,20350,22385,24623,27086,29794,32767];
+const imaDelta=[-1,-1,-1,-1,2,4,6,8];
+async function fallback(ac,k){
+  const r=await fetch('./studio/ima/'+k+'.bin');
+  if(!r.ok)throw Error('Missing audio');
+  const bytes=new Uint8Array(await r.arrayBuffer());
+  if(bytes.length!==138914)throw Error('Bad piano data');
+  const buffer=ac.createBuffer(2,bytes.length,44100);
+  for(let ch=0;ch<2;ch++){
+    const channel=buffer.getChannelData(ch);
+    let value=0,index=0;
+    for(let i=0;i<bytes.length;i++){
+      const b=bytes[(ch*bytes.length+i)>>1],code=(i&1)?b&15:b>>4;
+      const s=imaSteps[index];
+      const diff=(s>>3)+((code&4)?s:0)+((code&2)?s>>1:0)+((code&1)?s>>2:0);
+      value=Math.max(-32768,Math.min(32767,value+((code&8)?-diff:diff)));
+      index=Math.max(0,Math.min(88,index+imaDelta[code&7]));
+      channel[i]=value/32768;
+    }
+  }
+  return buffer
+}
+
+export async function decodePiano(context,bytes,midi){
+ try{return await context.decodeAudioData(bytes)}
+ catch{return fallback(context,midi)}
+}
+
 export class Player {
  constructor(){
   this.context=null;this.active=new Set();this.cache=new Map();
@@ -44,7 +74,7 @@ export class Player {
   const task=(async()=>{
    const response=await fetch(url);
    if(!response.ok)throw new Error('Не удалось загрузить запись рояля ('+response.status+').');
-   return this.context.decodeAudioData(await response.arrayBuffer());
+   return decodePiano(this.context,await response.arrayBuffer(),reference.midi);
   })();
   this.cache.set(key,task);
   try{
