@@ -63,6 +63,10 @@ export class Player {
 
  async play(score,{bpm=72,hand='both',loop=false,onChord=()=>{},onStop=()=>{}}={}){
   this.stop();const generation=this.generation;
+  try {
+   const session=navigator.audioSession;
+   if(session && session.type!=='playback')session.type='playback';
+  } catch { /* Keep Web Audio available in older browsers. */ }
   this.context??=new AudioContext();
   // Resume inside the user's click (important for iOS) before fetching audio.
   await this.context.resume();

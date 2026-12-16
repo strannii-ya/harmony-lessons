@@ -5,6 +5,7 @@ import { GENRES, isGenre, genreLabel, selectExercises } from './genre-library.js
 import { keyLabel, academicKeyNames } from './key-labels.js';
 import { voicingButtonLabel } from './voicings.js';
 import { defaultBass, bassReason, bassButtonLabel, compileExercise } from './bass.js';
+import { readEdition } from './studio/edition.js';
 import { mountAccess } from './access.js';
 import { guideHTML, mountGuide } from './chord-guide.js';
 import { transposeKey } from './music.js';
@@ -21,7 +22,7 @@ const courseText=s=>esc(academicKeyNames(s));
 const state={data:null,user:null,view:'course',lesson:1,pattern:'chords',selected:null,settings:new Map(),search:'',filter:'all',collection:'all',genre:'all'};
 const explainVoicing=makeVoicingHint();let api,toastTimer;
 const notify=s=>{clearTimeout(toastTimer);$('#toast').textContent=s;$('#toast').hidden=false;toastTimer=setTimeout(()=>$('#toast').hidden=true,5000);};
-const protect=fn=>async(...args)=>{try{await fn(...args);}catch(e){if(e.authExpired)exitToLogin('Сессия завершена. Войдите снова.');else notify(e.message||'Не удалось выполнить действие');}};
+const protect=fn=>async(...args)=>{if(studioActive)return;try{await fn(...args);}catch(e){if(e.authExpired)exitToLogin('Сессия завершена. Войдите снова.');else notify(e.message||'Не удалось выполнить действие');}};
 const lessonBy=id=>state.data.lessons.find(l=>String(l.id)===String(id));
 const rawExerciseBy=id=>state.data.exercises.find(e=>e.id===id);
 function hasMinorVariant(e){
@@ -169,8 +170,67 @@ document.addEventListener('click',protect(async ev=>{
 }));
 document.addEventListener('change',protect(async ev=>{const t=ev.target;if(t.dataset.exerciseMode){try{switchExerciseMode(t.dataset.exerciseMode,t.value);}catch(e){t.value=settings(rawExerciseBy(t.dataset.exerciseMode)).mode;throw e;}return;}if(t.id==='pattern'){state.pattern=t.value;player.stop();document.querySelectorAll('.exercise').forEach(d=>draw(d.dataset.eid));}if(t.id==='filter'){state.filter=t.value;if(t.value!=='all'){state.genre='all';$('#genre-filter').value='all';}renderResults();}if(t.id==='genre-filter'){state.genre=t.value;if(t.value!=='all'){state.filter='all';$('#filter').value='all';}renderResults();}}));
 document.addEventListener('input',ev=>{if(ev.target.id==='search'){state.search=ev.target.value;renderResults();}});
-document.addEventListener('keydown',ev=>{if(ev.code==='Space'&&!['INPUT','TEXTAREA','SELECT','BUTTON','SUMMARY'].includes(document.activeElement.tagName)&&state.selected){ev.preventDefault();if(player.active)player.stop();else protect(startPlayback)(state.selected);}if(ev.key==='Escape'){document.body.classList.remove('menu-open');player.stop();}});
-async function enter(user){const epoch=api.epoch,data=await api.load();if(epoch!==api.epoch||!api.session)throw Object.assign(new Error('Сессия завершена. Войдите снова.'),{status:401,authExpired:true});state.user=user;state.data=data;if(!state.data.lessons?.length)throw new Error('Личная библиотека пока не заполнена. Вход подтверждён, материалы ещё не загружены.');$('#gate').hidden=true;$('#shell').hidden=false;const m=/^#lesson-(\d+)$/.exec(location.hash);if(m){state.view='lesson';state.lesson=Number(m[1]);}else if(['#reference','#modes','#library','#favorites','#access'].includes(location.hash)){state.view=location.hash.slice(1);}render();ready();api.startAutoRefresh(()=>exitToLogin('Сессия завершена. Войдите снова.'));}
+document.addEventListener('keydown',ev=>{if(studioActive)return;if(ev.code==='Space'&&!['INPUT','TEXTAREA','SELECT','BUTTON','SUMMARY'].includes(document.activeElement.tagName)&&state.selected){ev.preventDefault();if(player.active)player.stop();else protect(startPlayback)(state.selected);}if(ev.key==='Escape'){document.body.classList.remove('menu-open');player.stop();}});
+// Mount the new reader only after identity, membership and RLS checks.
+let studioActive=false, disposeStudio;
+function leaveStudio(){
+ if(!studioActive)return;
+ disposeStudio?.();
+ $('#shell').replaceChildren();
+ $('#shell').hidden=true;
+ history.replaceState(null,'',location.pathname);
+ location.reload();
+}
+async function openStudio(user,data,edition,epoch){
+ const styles=Array.from(document.querySelectorAll('link[data-studio]'));
+ const [{mountStudio}]=await Promise.all([import('./studio/app.js'),...styles.map(link=>new Promise((resolve,reject)=>{
+  if(link.sheet){resolve();return}
+  const timer=setTimeout(()=>reject(new Error('Обновите страницу для загрузки оформления.')),15000);
+  link.onload=()=>{clearTimeout(timer);resolve()};
+  link.onerror=()=>{clearTimeout(timer);reject(new Error('Не удалось загрузить оформление. Обновите страницу.'))};
+ }))]);
+ if(epoch!==api.epoch||!api.session)throw Object.assign(new Error('Сессия завершена. Войдите снова.'),{status:401,authExpired:true});
+ const shell=$('#shell');
+ studioActive=true;
+ document.documentElement.classList.add('studio-start');
+ document.body.classList.add('studio-active');
+ $('.skip').href='#main';
+ $('.nav-scrim')?.remove();
+ shell.innerHTML=`<div id="layout">
+  <button id="shade" aria-label="Закрыть" type="button" tabindex="-1"></button>
+  <aside id="rail"></aside><main id="main" tabindex="-1"></main>
+ </div>`;
+ for(const sheet of document.querySelectorAll('link[rel=stylesheet]')){
+  if(sheet.hasAttribute('data-studio'))sheet.media='all';
+  else if(!sheet.getAttribute('href').startsWith('./access.css'))sheet.disabled=true;
+ }
+ $('#toast').hidden=false;
+ $('#gate').hidden=true;shell.hidden=false;
+ const expired=()=>{api.stopAutoRefresh();api.clear();leaveStudio()};
+ const logout=async()=>{
+  try{await api.signOut()}catch{/* signOut always clears the local session. */}
+  leaveStudio();
+ };
+ try{
+  disposeStudio=mountStudio({api,user,data,edition,storage:api.remembers?localStorage:sessionStorage,mountAccess,logout,expired});
+ }catch(error){
+  console.error(error);
+  shell.hidden=true;shell.replaceChildren();
+  loadingError('Не удалось открыть приложение. Обновите страницу.');
+  $('#retry-auth').onclick=()=>location.reload();
+  $('#choose-login').onclick=expired;
+  return;
+ }
+ ready();
+ // Commit the initial layout before enabling transitions on the sidebar.
+ requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.remove('studio-start')));
+ api.startAutoRefresh(expired);
+ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+}
+async function enter(user){const epoch=api.epoch,data=await api.load();if(epoch!==api.epoch||!api.session)throw Object.assign(new Error('Сессия завершена. Войдите снова.'),{status:401,authExpired:true});
+ const edition=readEdition(data);
+ if(edition)return openStudio(user,data,edition,epoch);
+ state.user=user;state.data=data;if(!state.data.lessons?.length)throw new Error('Личная библиотека пока не заполнена. Вход подтверждён, материалы ещё не загружены.');$('#gate').hidden=true;$('#shell').hidden=false;const m=/^#lesson-(\d+)$/.exec(location.hash);if(m){state.view='lesson';state.lesson=Number(m[1]);}else if(['#reference','#modes','#library','#favorites','#access'].includes(location.hash)){state.view=location.hash.slice(1);}render();ready();api.startAutoRefresh(()=>exitToLogin('Сессия завершена. Войдите снова.'));}
 $('#login-form').addEventListener('submit',async ev=>{ev.preventDefault();const b=$('#send');b.disabled=true;try{await api.send($('#email').value);$('#login-status').textContent='Откройте ссылку из нового письма.';$('#code-form').hidden=false;}catch(e){$('#login-status').textContent=e.message;}finally{setTimeout(()=>b.disabled=!api.configured,60000);}});
 $('#code-form').addEventListener('submit',async ev=>{
  ev.preventDefault();const b=ev.target.querySelector('button');b.disabled=true;loading('Проверяем вход…');
@@ -179,6 +239,7 @@ $('#code-form').addEventListener('submit',async ev=>{
  finally{b.disabled=false;}
 });
 function exitToLogin(message){
+ if(studioActive){leaveStudio();return;}
  clearModes();player.stop();clearScores();api?.stopAutoRefresh();
  state.data=null;state.user=null;state.selected=null;state.settings.clear();
  document.body.classList.remove('menu-open');

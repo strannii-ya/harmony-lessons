@@ -1,0 +1,21 @@
+.printing .print-toolbar,.printing .print-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px}
+.printing .print-actions{justify-content:space-between}
+.printing .print-toolbar>*{max-width:100%;min-width:0}
+.printing .picker{border-radius:12px;background:var(--soft)}
+.printing .picker select{min-height:44px;max-width:100%;padding-left:12px}
+.printing .chip{font-size:.92rem;font-weight:500;overflow-wrap:anywhere}
+.printing .chip[aria-pressed=true]{color:var(--on-accent);background:var(--accent)}
+.printing .print-score{margin-top:16px;background:#fff;color:#332f28;border-radius:10px;overflow-x:auto}
+.printing .score-document{display:block;width:100%;height:auto}
+.printing .playing .beat-highlight{fill:#d3af6260}
+.printing .print-title{display:none}
+@media print{
+  body.studio-active:has(.printing[open]) :is(#layout,#main,.detail-page,#article)>:not(:has(.printing[open])):not(.printing),
+  body.studio-active:has(.printing[open]) :is(.skip,#toast,#sequences-opening),
+  .printing :is(summary,.print-toolbar,.print-actions){display:none!important}
+  html:has(.printing[open]),body.studio-active:has(.printing[open]) :is(#layout,#main,.detail-page,#article,.printing,.print-score){
+    display:block!important;background:white;color:black;margin:0;padding:0;max-width:none;overflow:visible;box-shadow:none
+  }
+  .printing .print-title{display:block;color:black;font:600 19pt/1.26 var(--serif);margin-bottom:14pt}
+  .printing .playing .beat-highlight{fill:transparent}
+}

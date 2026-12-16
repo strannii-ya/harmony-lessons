@@ -16,7 +16,7 @@ const version=hash.digest('hex').slice(0,16);
 for(const name of names){
  if(name.startsWith('vendor/')||!/\.(js|html)$/.test(name))continue;
  let source=await readFile('dist/'+name,'utf8');
- if(name.endsWith('.js'))source=source.replace(/(['"])(\.\/[a-zA-Z0-9_./-]+\.js)\1/g,(_,quote,path)=>quote+path+'?v='+version+quote);
+ if(name.endsWith('.js'))source=source.replace(/(['"])(\.{1,2}\/[a-zA-Z0-9_./-]+\.js)\1/g,(_,quote,path)=>quote+path+'?v='+version+quote);
  else source=source.replace(/(src|href)="(\.\/[a-zA-Z0-9_./-]+\.(?:js|css|svg))"/g,(_,attr,path)=>attr+'="'+path+'?v='+version+'"');
  await writeFile('dist/'+name,source);
 }

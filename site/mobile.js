@@ -10,6 +10,7 @@ buttons.forEach(b=>b.setAttribute('aria-controls','sidebar'));let wasOpen=false;
 function close(){body.classList.remove('menu-open');}
 scrim.addEventListener('click',close);closeButton.addEventListener('click',close);
 function sync(){
+ if(body.classList.contains('studio-active'))return;
  const signedIn=!document.querySelector('#shell').hidden;
  const open=mobile.matches&&signedIn&&body.classList.contains('menu-open');
  buttons.forEach(b=>b.setAttribute('aria-expanded',String(open)));
