@@ -26,9 +26,7 @@
 #gate .gate-art { display: flex; justify-content: center; background: none; }
 #gate .gate-art::before, #gate .gate-art::after { content: none; }
 #gate .welcome-lockup { width: min(100%, 375px); display: block; }
-#auth-loading .welcome-logo { display: block; width: min(250px, 87%); margin: 0 auto 30px; }
-#auth-loading h1 { font-size: clamp(22px, 2.4vw, 28px); letter-spacing: -.02em; }
-#auth-loading-actions button { background: white; border-radius: 12px; }
+#auth-loading-actions button { background: white; border-radius: 12px; padding: 10px 16px; }
 #auth-loading-actions #retry-auth { background: var(--accent); color: #fffaf5; }
 #gate .gate-copy {
   max-width: none;

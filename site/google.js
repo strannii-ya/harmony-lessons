@@ -15,11 +15,13 @@ async function init(){
 async function start(provider,button){
  if(!api||busy)return;
  busy=true;for(const b of buttons)b.disabled=true;
- button.setAttribute('aria-busy','true');say(provider==='google'?'Проверяю Google-вход…':'Проверяю вход через Яндекс…');
+ button.setAttribute('aria-busy','true');
+ say('');
+ loading(provider==='google'?'Проверяем вход через Google…':'Проверяем вход через Яндекс…');
  try{
   const url=await (provider==='google'?api.googleUrl({remember:remember.checked}):api.yandexUrl({remember:remember.checked}));
   loading(provider==='google'?'Открываем Google…':'Открываем Яндекс ID…');location.assign(url);
- }catch(e){say(e.message);unlock();}
+ }catch(e){login();say(e.message);unlock();}
 }
 // Email fallback must honour the same visible persistence choice as OAuth.
 document.querySelector('#code-form').addEventListener('submit',event=>{

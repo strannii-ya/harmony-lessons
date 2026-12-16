@@ -15,6 +15,7 @@ import { cardPlayback as player, playIcon } from './card-playback.js';
 import { getLibraryAPI } from './auth-client.js';
 import { isTransientAuthError } from './oauth-session.js';
 import { loading,ready,login,loadingError } from './auth-screen.js';
+import {firstPhrase} from './studio/opening.js';
 import { visualHTML } from './theory-visuals.js';
 import { mountTheoryVisuals } from './theory-engraving.js';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -183,7 +184,7 @@ function leaveStudio(){
 }
 async function openStudio(user,data,edition,epoch){
  const styles=Array.from(document.querySelectorAll('link[data-studio]'));
- const [{mountStudio}]=await Promise.all([import('./studio/app.js'),...styles.map(link=>new Promise((resolve,reject)=>{
+ const [{mountStudio}]=await Promise.all([import('./studio/app.js'),firstPhrase(),...styles.map(link=>new Promise((resolve,reject)=>{
   if(link.sheet){resolve();return}
   const timer=setTimeout(()=>reject(new Error('Обновите страницу для загрузки оформления.')),15000);
   link.onload=()=>{clearTimeout(timer);resolve()};
@@ -202,7 +203,7 @@ async function openStudio(user,data,edition,epoch){
  </div>`;
  for(const sheet of document.querySelectorAll('link[rel=stylesheet]')){
   if(sheet.hasAttribute('data-studio'))sheet.media='all';
-  else if(!sheet.getAttribute('href').startsWith('./access.css'))sheet.disabled=true;
+  else if(!sheet.hasAttribute('data-welcome')&&!sheet.getAttribute('href').startsWith('./access.css'))sheet.disabled=true;
  }
  $('#toast').hidden=false;
  $('#gate').hidden=true;shell.hidden=false;
@@ -221,13 +222,15 @@ async function openStudio(user,data,edition,epoch){
   $('#choose-login').onclick=expired;
   return;
  }
- ready();
+ ready({reveal:true});
  // Commit the initial layout before enabling transitions on the sidebar.
  requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.remove('studio-start')));
  api.startAutoRefresh(expired);
  window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 }
-async function enter(user){const epoch=api.epoch,data=await api.load();if(epoch!==api.epoch||!api.session)throw Object.assign(new Error('Сессия завершена. Войдите снова.'),{status:401,authExpired:true});
+async function enter(user){
+ loading('Загружаем уроки…');
+ const epoch=api.epoch,data=await api.load();if(epoch!==api.epoch||!api.session)throw Object.assign(new Error('Сессия завершена. Войдите снова.'),{status:401,authExpired:true});
  const edition=readEdition(data);
  if(edition)return openStudio(user,data,edition,epoch);
  state.user=user;state.data=data;if(!state.data.lessons?.length)throw new Error('Личная библиотека пока не заполнена. Вход подтверждён, материалы ещё не загружены.');$('#gate').hidden=true;$('#shell').hidden=false;const m=/^#lesson-(\d+)$/.exec(location.hash);if(m){state.view='lesson';state.lesson=Number(m[1]);}else if(['#reference','#modes','#library','#favorites','#access'].includes(location.hash)){state.view=location.hash.slice(1);}render();ready();api.startAutoRefresh(()=>exitToLogin('Сессия завершена. Войдите снова.'));}
@@ -255,7 +258,7 @@ async function bootstrap(){
   api=await getLibraryAPI();$('#send').disabled=!api.configured;
   if(!api.configured){login('Библиотека не подключена.');return;}
   const user=await api.restore();
-  if(user){loading('Загружаем уроки…');await enter(user);}else login();
+  if(user)await enter(user);else login();
  }catch(e){if(isTransientAuthError(e))loadingError(e.message);else login(e.message);}
  finally{booting=false;}
 }

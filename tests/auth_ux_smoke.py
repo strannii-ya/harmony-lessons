@@ -77,8 +77,12 @@ async def scenario(engine,w,h,base):
    state['delay']=True;state['module_delay']=True
    await page.goto(base+'?code=synthetic-'+provider,wait_until='commit')
    await expect(page.locator('#auth-loading')).to_be_visible();await expect(page.locator('#gate')).to_be_hidden()
+   await expect(page.locator('#auth-loading .opening-note')).to_have_count(3)
+   assert await page.locator('#auth-loading .opening-art').evaluate(
+    "art => art.getBoundingClientRect().bottom <= document.getElementById('auth-loading-title').getBoundingClientRect().top")
    await page.screenshot(path=str(OUT/f'auth-loading-{provider}-{engine.name}-{w}x{h}.png'))
    await expect(page.locator('#shell')).to_be_visible();await expect(page.locator('#auth-loading')).to_be_hidden()
+   await expect(page.locator('#sequences-opening')).to_have_count(0)
    assert await page.evaluate('window.loginFlashes')==[]
    assert 'code=' not in page.url
    assert 'DO-NOT-STORE' not in await page.evaluate('(k)=>localStorage.getItem(k)',KEY)

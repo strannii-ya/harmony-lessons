@@ -2,7 +2,6 @@ import {drawScore as engrave,markScore} from './score.js';
 import {stop,perform,playKeys,eventParts} from './audio.js';
 import {createSync} from './sync.js';
 import {mountPrinting,stopPrinting} from './printing.js';
-import './opening.js';
 import {mountBuilder} from './builder.js';
 import {mountModes,mountChords} from './modes.js';
 import {labels} from './labels.js';
@@ -589,6 +588,5 @@ export function mountStudio(session){
  matchMedia('(min-width:930px)').addEventListener?.('change',()=>{if(account){menu(false);rail.inert=innerWidth<930;root.inert=false}});
  document.addEventListener('visibilitychange',flushOnHide);
  window.addEventListener('beforeunload',beforeLeave);
- window.showSequencesOpening?.();
  return disposeStudio
 }

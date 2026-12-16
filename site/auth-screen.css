@@ -1,15 +1,53 @@
-/* Login and restoration are distinct states, including the first paint after OAuth. */
-.auth-loading{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:32px 22px;background:var(--bg);color:var(--text)}
-.auth-loading-content{width:100%;max-width:420px;text-align:center}
-.auth-loading .brand{justify-content:center;margin-bottom:44px}
-.auth-loading h1{font:400 clamp(25px,4vw,34px)/1.25 var(--serif);letter-spacing:-.5px;margin:22px 0 12px}
-#auth-loading-message{font-size:14px;line-height:1.6;color:var(--muted);min-height:23px;margin:0;overflow-wrap:anywhere}
-.auth-spinner{width:28px;height:28px;border:2px solid #e1d7c9;border-top-color:var(--accent);border-radius:50%;margin:auto;animation:auth-turn .9s linear infinite}
-.auth-loading[aria-busy=false] .auth-spinner{display:none}
-#auth-loading-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:24px}
-#auth-loading-actions button{min-height:44px}
+/* One cover from first paint through the authenticated page's first render. */
+.auth-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  place-items: center;
+  padding: max(18px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right))
+           max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+}
+.auth-loading-content { width: 100%; max-width: 496px; text-align: center; }
+.opening-art {
+  display: block;
+  width: 100%;
+  max-height: 62vh;
+  max-height: 62dvh;
+  margin: auto;
+  direction: ltr;
+  user-select: none;
+}
+#auth-loading-title {
+  margin: clamp(12px, 2.5vh, 28px) 0 0;
+  font: 500 clamp(16px, 2vw, 19px)/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--accent);
+  letter-spacing: -.01em;
+}
+#auth-loading-message {
+  max-width: 380px;
+  margin: 8px auto 0;
+  min-height: 3em;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#auth-loading-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:18px; }
+#auth-loading-actions button { min-height:44px; }
+.auth-loading[aria-busy=false] .opening-art { max-height: 36vh; max-height: 36dvh; }
 .remember-help{font-size:12px;color:var(--muted);margin:-12px 0 0 28px;line-height:1.5}
 #yandex-signin .yandex-logo{width:24px;height:24px;display:block;flex:none}
-@keyframes auth-turn{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.auth-spinner{animation:none;border-style:dotted}}
-@media(orientation:landscape) and (max-height:520px){.auth-loading{padding-block:20px}.auth-loading .brand{margin-bottom:20px}}
+@media (max-height: 480px) {
+  .opening-art { max-height: 58vh; max-height: 58dvh; }
+  #auth-loading-title { margin-top: 8px; }
+  #auth-loading-message { min-height: 1.5em; }
+  #auth-loading-actions { margin-top: 10px; }
+  .auth-loading[aria-busy=false] .opening-art { max-height: 31vh; max-height: 31dvh; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .opening-art { animation: opening-appear .28s ease-out; }
+  @keyframes opening-appear { from { opacity: .45; transform: translateY(4px); } }
+}
